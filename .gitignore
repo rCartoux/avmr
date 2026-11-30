@@ -1,0 +1,43 @@
+# Python
+tests/__pycache__/
+src/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+# Local inputs and generated results (never part of a source release)
+/output/
+/results/
+/paper/
+/data/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+*.egg
+
+# Testing
+.pytest_cache/
+.hypothesis/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Plots output
+*.svg
