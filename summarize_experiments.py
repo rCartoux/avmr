@@ -499,8 +499,8 @@ def plot_rank_bars(runs: list[Run], path: str, sizes: tuple[int, ...] = (1000, 1
     legend_ax = fig.add_subplot(gs[1, 1])
     legend_ax.axis("off")
     legend_ax.legend(handles=[Patch(color="grey", alpha=0.35,
-                                    label="graph condition"),
-                               Patch(color="grey", label="approval-dependent filter, $\\tau=1/m$")],
+                                    label="graph condition (Proposition 9)"),
+                               Patch(color="grey", label="filter, $\\tau=1/m$ (Proposition 8)")],
                      loc="center", fontsize=9, frameon=False)
     fig.tight_layout()
     _save(fig, path)
@@ -514,7 +514,8 @@ def plot_filter_tau(runs: list[Run], path: str, sizes: tuple[int, ...] = (1000, 
     (b) the other cultures and relations. IWO under ≻_M is left out (no profile
     passes). Solid: n = 1,000; dashed: n = 10,000. The 20 calibrated τ sit at
     their target shares; τ = 1/m, which has no target, sits at its measured
-    mean approved share (50%)."""
+    mean approved share (about 50%). The dotted guide marks that value
+    for the last series drawn in each panel."""
     panels = [("(a) IWO blocs, $\\succ_M$", [("iwo_blocs", 0)]),
               ("(b) Other cultures (IWO, $\\succ_M$: always 0)",
                [("ic", 0), ("strict_blocs", 0), ("iwo", 1), ("iwo_blocs", 1)])]
@@ -522,6 +523,7 @@ def plot_filter_tau(runs: list[Run], path: str, sizes: tuple[int, ...] = (1000, 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), squeeze=False)
     for ax, (title, series) in zip(axes[0], panels):
         handles = []
+        fixed_share = None
         for culture, k in series:
             color, label = FILTER_STYLES[(culture, k)]
             drawn = False
@@ -532,6 +534,7 @@ def plot_filter_tau(runs: list[Run], path: str, sizes: tuple[int, ...] = (1000, 
                 target = run.data["target_share"].astype(float)
                 measured = run.data["approved_share"][0].mean(axis=0)
                 x = 100 * np.where(np.isnan(target), measured, target)
+                fixed_share = x[-1]                                  # τ = 1/m
                 y = 100 * run.data["filter"][0, :, :, k].mean(axis=0)
                 order = np.argsort(x)
                 ax.plot(x[order], y[order], color=color, ls=line_styles[n], lw=1.5,
@@ -541,7 +544,8 @@ def plot_filter_tau(runs: list[Run], path: str, sizes: tuple[int, ...] = (1000, 
                 handles.append(Line2D([], [], color=color, lw=1.5, label=label))
         handles += [Line2D([], [], color="grey", ls=line_styles[n], lw=1.5,
                            label=f"$n={n:,}$".replace(",", "{,}")) for n in sizes]
-        ax.axvline(50, color="grey", ls=":", lw=1)
+        if fixed_share is not None:
+            ax.axvline(fixed_share, color="grey", ls=":", lw=1)
         ax.set_title(title, fontsize=10)
         ax.set_xlabel("approved candidates (%), calibration target")
         ax.set_xlim(0, 100)

@@ -69,7 +69,7 @@ interpreter (use `-X utf8` for direct runs on Windows).
 | Output | Location |
 |---|---|
 | PrefLib graph diagnostics and regenerated manifest | `output/preflib_rank_monotonicity.md`, `_stage1.csv`, `_stage2.csv`, `_manifest.csv` (same prefix) |
-| Burlington graph and illustrative cutoff outcomes, by PrefLib candidate ID | `output/figures/figure_burlington_graphs.png` and console |
+| Burlington graph and illustrative cutoff outcomes, labeled with candidate names from PrefLib | `output/figures/figure_burlington_graphs.png` and console |
 | Synthetic archives and logs | `output/synthetic/experiments_*.npz`, `output/synthetic/logs/` |
 | Synthetic summaries and compact tables | `output/synthetic/summary.md`, `output/synthetic/diagnostic_tables.md` |
 | Rank-monotonicity and agreement plots (PNG and PDF) | `output/synthetic/figures/` |
