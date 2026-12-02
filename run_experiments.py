@@ -321,7 +321,8 @@ def parse_args() -> argparse.Namespace:
                    help="comma-separated α grid (alpha sweep)")
     p.add_argument("--n-profiles", type=int, default=10000, help="profiles per point")
     p.add_argument("--n-tau", type=int, default=20)
-    p.add_argument("--n-calibration", type=int, default=1000)
+    p.add_argument("--n-calibration", type=int, default=1000,
+                   help="calibration profiles (tau sweep only)")
     p.add_argument("--chunk", type=int, default=25)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--workers", type=int, default=os.cpu_count() or 1)
@@ -338,12 +339,13 @@ def main() -> None:
     if args.sweep == "alpha" and culture.impartial:
         sys.exit("Error: the alpha sweep needs a bloc culture.")
     n_profiles = args.n_profiles
+    n_calibration = args.n_calibration if args.sweep == "tau" else 0
 
     start = time.monotonic()
     if args.sweep == "tau":
         alphas = np.array([args.alpha])
         taus, targets = tau_values(culture, m, args.n_blocs, args.alpha, args.seed,
-                                   args.n_tau, args.n_calibration)
+                                   args.n_tau, n_calibration)
         print(f"Calibrated τ grid ({fmt_duration(time.monotonic() - start)}): "
               + ", ".join(f"{t:.4f}" for t in taus), flush=True)
     else:
@@ -379,7 +381,7 @@ def main() -> None:
         rules=np.array(RULES), kinds=np.array(KINDS),
         culture=culture.key, strict=culture.strict, impartial=culture.impartial,
         sweep=args.sweep, n_candidates=m, n_voters=args.n_voters, n_blocs=k,
-        seed=args.seed, n_calibration=args.n_calibration,
+        seed=args.seed, n_calibration=n_calibration,
     )
     print(f"Written {output} ({fmt_duration(time.monotonic() - start)})")
 

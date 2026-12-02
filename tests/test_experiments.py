@@ -1,4 +1,9 @@
+from pathlib import Path
+import subprocess
+import sys
+
 import numpy as np
+import pytest
 
 from run_experiments import CULTURES, RULES, Task, collect, evaluate, run_chunk
 from src.tau_calibration import calibrate
@@ -38,6 +43,23 @@ def test_calibration_weights_active_archetypes_by_bloc_size():
     cal = calibrate(generator, 2, 14, 3, 1, 0, 1)
     np.testing.assert_allclose(cal.ratios, [0.2, 0.25, 0.75, 0.8])
     np.testing.assert_allclose(cal.share(np.array([0.25, 0.5, 0.8])), [7/8, 1/2, 1/8])
+
+
+@pytest.mark.parametrize(("sweep", "expected_calibration"), [("alpha", 0), ("tau", 7)])
+def test_archive_records_effective_calibration_count(tmp_path, sweep, expected_calibration):
+    script = Path(__file__).resolve().parents[1] / "run_experiments.py"
+    archive = tmp_path / f"{sweep}.npz"
+    subprocess.run(
+        [sys.executable, "-X", "utf8", str(script), "--sweep", sweep,
+         "--culture", "strict_blocs", "--alphas", "1", "--n-candidates", "3",
+         "--n-voters", "8", "--n-blocs", "3", "--n-profiles", "1",
+         "--n-tau", "1", "--n-calibration", "7", "--workers", "1",
+         "--output", str(archive)],
+        check=True,
+    )
+    with np.load(archive) as data:
+        assert data["n_calibration"].item() == expected_calibration
+        assert data["taus"][-1] == 1 / 3
 
 
 def test_extra_fields_are_not_loaded_and_agreement_requires_exact_sets(tmp_path):

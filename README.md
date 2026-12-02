@@ -94,6 +94,8 @@ do not provide rounded bloc statistics.
   approval share is blank for the fixed `tau = 1/m` point. The scripts do not
   read this CSV: the threshold sweeps recalibrate the grids from the fixed
   seed. The smoke test uses a smaller calibration sample for those sweeps.
+  Concentration (`alpha`) sweeps use only `tau = 1/m`, so both the CSV and
+  newly generated archives record `n_calibration=0` for those runs.
 - The scripts pin [PrefLib-Data at commit `03f5a88`](https://github.com/PrefLib/PrefLib-Data/tree/03f5a88df70668ea0ab30062562fd57bf721d360).
   The cache is namespaced by that commit. Raw profiles are fetched from
   PrefLib and are not redistributed here.
