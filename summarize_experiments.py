@@ -227,10 +227,8 @@ def _find(runs: list[Run], culture: str, n: int) -> Run | None:
                 None)
 
 
-def compact_rank_table(runs: list[Run], n: int) -> list[str]:
-    """Rank-monotonicity diagnostics for one electorate size."""
-    lines = ["| Culture | Relation | Arc density | Cyclic | $S$ not s.c. | Graph condition | "
-             "Filter, $\\tau=1/m$ |", "|" + "---|" * 7]
+def compact_rank_rows(runs: list[Run], n: int):
+    """Rank diagnostics with the shared manuscript/summary rounding conventions."""
     for culture in CULTURE_ORDER:
         run = _find(runs, culture, n)
         if run is None:
@@ -240,8 +238,8 @@ def compact_rank_table(runs: list[Run], n: int) -> list[str]:
         for k in range(2):
             if run.strict and k == 1:
                 continue
-            rel = ("$\\succ_M=\\succ_R$" if run.strict else
-                   ("$\\succ_M$" if k == 0 else "$\\succ_R$"))
+            rel = (r"\succ_M=\succ_R" if run.strict else
+                   (r"\succ_M" if k == 0 else r"\succ_R"))
             # Arc density: share of the m(m-1)/2 pairs joined by an arc.
             density = 1 - d["missing"][0, :, k].mean() / (m * (m - 1) / 2)
             bound, filt = d["graph_bound"][0, :, k].mean(), d["filter"][0, :, -1, k].mean()
@@ -251,15 +249,23 @@ def compact_rank_table(runs: list[Run], n: int) -> list[str]:
                      pct(1 - d["smith_sc"][0, :, k].mean()),
                      "0" if bound == 0 else pct(bound, 2),
                      "0" if filt == 0 else pct(filt, 2)]
-            lines.append(f"| {CULTURE_LABEL[culture]} | {rel} | " + " | ".join(cells) + " |")
+            yield culture, rel, cells
+
+
+def compact_rank_table(runs: list[Run], n: int) -> list[str]:
+    """Rank-monotonicity diagnostics for one electorate size."""
+    lines = ["| Culture | Relation | Arc density | Cyclic | $S$ not s.c. | Graph condition | "
+             "Filter, $\\tau=1/m$ |", "|" + "---|" * 7]
+    for culture, rel, cells in compact_rank_rows(runs, n):
+        lines.append(f"| {CULTURE_LABEL[culture]} | ${rel}$ | " + " | ".join(cells) + " |")
     return lines
 
 
-def compact_acyclic_table(runs: list[Run], n: int = 1000) -> list[str]:
-    """Possible winners acyclically defeated at τ = 1/m (≻_M / ≻_R)."""
-    names = ["AV", "AVMR-abs", "AVMR-rel", "Smith-AV", "Maj-AV", "MAVR"]
-    head = [RULE_LABEL[x] for x in names] + ["AVR family (range)"]
-    lines = ["| Culture | " + " | ".join(head) + " |", "|" + "---|" * (1 + len(head))]
+PAPER_DEFEAT_RULES = ("AV", "AVMR-abs", "AVMR-rel", "Smith-AV", "Maj-AV", "MAVR")
+
+
+def acyclic_defeat_rows(runs: list[Run], n: int):
+    """Rules in paper order and extremes across the AVR family, by relation."""
     for culture in CULTURE_ORDER:
         run = _find(runs, culture, n)
         if run is None:
@@ -270,16 +276,23 @@ def compact_acyclic_table(runs: list[Run], n: int = 1000) -> list[str]:
         acyc = [membership(d["acyclic_defeated_mask"][0, :, k], m) for k in range(2)]
         share = np.array([[(member[:, j] & acyc[k]).any(axis=1).mean() for k in range(2)]
                           for j in range(len(run.rules))])                  # (R, 2)
+        fam = share[[run.r(x) for x in AVR_FAMILY]]
+        yield run, share[[run.r(x) for x in PAPER_DEFEAT_RULES]], fam.min(axis=0), fam.max(axis=0)
+
+
+def compact_acyclic_table(runs: list[Run], n: int = 1000) -> list[str]:
+    """Possible winners acyclically defeated at τ = 1/m (≻_M / ≻_R)."""
+    head = [RULE_LABEL[x] for x in PAPER_DEFEAT_RULES] + ["AVR family (range)"]
+    lines = ["| Culture | " + " | ".join(head) + " |", "|" + "---|" * (1 + len(head))]
+    for run, shares, lo, hi in acyclic_defeat_rows(runs, n):
 
         def fmt(vals):
             return pct(vals[0]) if run.strict else f"{pct(vals[0])} / {pct(vals[1])}"
 
-        cells = [fmt(share[run.r(x)]) for x in names]
-        fam = share[[run.r(x) for x in AVR_FAMILY]]
-        lo, hi = fam.min(axis=0), fam.max(axis=0)
+        cells = [fmt(vals) for vals in shares]
         cells.append(f"{pct(lo[0])}–{pct(hi[0])}" if run.strict else
                      f"{pct(lo[0])}–{pct(hi[0])} / {pct(lo[1])}–{pct(hi[1])}")
-        lines.append(f"| {CULTURE_LABEL[culture]} | " + " | ".join(cells) + " |")
+        lines.append(f"| {CULTURE_LABEL[run.culture]} | " + " | ".join(cells) + " |")
     return lines
 
 
@@ -621,19 +634,23 @@ def plot_winner_agreement(runs: list[Run], path: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def preflib_table(stage1_csv: str) -> list[str]:
-    if not os.path.exists(stage1_csv):
-        return [f"({stage1_csv} not found; run run_preflib_rank_monotonicity.py.)"]
-    from run_preflib_rank_monotonicity import group_table
-
-    with open(stage1_csv, encoding="utf-8") as fh:
+def load_stage1(stage1_csv) -> list[dict]:
+    with open(stage1_csv, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
     for r in rows:
         for key in ("n_voters", "n_candidates", "n_arcs", "smith_size"):
             r[key] = int(r[key])
         for key in ("cyclic", "smith_strongly_connected", "graph_bound"):
-            r[key] = r[key] == "True"
-    return group_table(rows)
+            r[key] = {"True": True, "False": False}[r[key]]
+    return rows
+
+
+def preflib_table(stage1_csv: str) -> list[str]:
+    if not os.path.exists(stage1_csv):
+        return [f"({stage1_csv} not found; run run_preflib_rank_monotonicity.py.)"]
+    from run_preflib_rank_monotonicity import group_table
+
+    return group_table(load_stage1(stage1_csv))
 
 
 def main() -> None:

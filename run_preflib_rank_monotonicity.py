@@ -228,27 +228,29 @@ MANIFEST_FIELDS = ["path", "preflib_commit", "n_voters", "n_active"]
 GROUPS = ("political election", "organisational election", "political poll")
 
 
-def group_table(s1: list[dict]) -> list[str]:
-    """Markdown table by group: files, ballots, range of m,
-    then for each relation the mean arc density (share of the m(m-1)/2 pairs
-    joined by an arc), and the files with a cycle, with a Smith set that is
-    not strongly connected, with a Condorcet winner, and passing the graph bound."""
-    lines = ["| Group | Files | Ballots | m | Rule | Arc density | Cyclic | Smith not s.c. | "
-             "Condorcet winner | Graph bound |", "|" + "---|" * 10]
+def group_statistics(s1: list[dict]):
+    """Yield one aggregate for each group (and the total), by majority relation."""
     for group in (*GROUPS, None):
         rows = [r for r in s1 if group is None or r["group"] == group]
-        label = "**Total**" if group is None else group
-        for k, rule in enumerate(RULE.values()):
+        for rule in RULE.values():
             rs = [r for r in rows if r["rule"] == rule]
             ms = [r["n_candidates"] for r in rs]
             density = np.mean([r["n_arcs"] / (r["n_candidates"] * (r["n_candidates"] - 1) / 2)
                                for r in rs])
-            head = (f"| {label} | {len(rs)} | {sum(r['n_voters'] for r in rs):,} | "
-                    f"{min(ms)}–{max(ms)} " if k == 0 else "| | | | ")
-            lines.append(head + f"| {rule} | {density:.2f} | {sum(r['cyclic'] for r in rs)} | "
-                         f"{sum(not r['smith_strongly_connected'] for r in rs)} | "
-                         f"{sum(r['smith_size'] == 1 for r in rs)} | "
-                         f"{sum(r['graph_bound'] for r in rs)} |")
+            yield (group, rule, len(rs), sum(r["n_voters"] for r in rs), min(ms), max(ms), density,
+                   sum(r["cyclic"] for r in rs), sum(not r["smith_strongly_connected"] for r in rs),
+                   sum(r["smith_size"] == 1 for r in rs), sum(r["graph_bound"] for r in rs))
+
+
+def group_table(s1: list[dict]) -> list[str]:
+    """Markdown table of group-level graph diagnostics."""
+    lines = ["| Group | Files | Ballots | m | Rule | Arc density | Cyclic | Smith not s.c. | "
+             "Condorcet winner | Graph bound |", "|" + "---|" * 10]
+    for group, rule, count, ballots, lo, hi, density, cyclic, not_sc, cw, bound in group_statistics(s1):
+        label = "**Total**" if group is None else group
+        head = (f"| {label} | {count} | {ballots:,} | {lo}–{hi} "
+                if rule == RULE["absolute"] else "| | | | ")
+        lines.append(head + f"| {rule} | {density:.2f} | {cyclic} | {not_sc} | {cw} | {bound} |")
     return lines
 
 
